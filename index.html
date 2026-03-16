@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>校园恋爱MBTI测试</title>
+    <style>
+        /* --- 1. 基础样式 --- */
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        
+        #game-stage {
+            position: relative; width: 100vw; height: 100vh; max-width: 500px; margin: 0 auto;
+            overflow: hidden; background: #fff;
+        }
+
+        #game-content {
+            width: 100%; height: 100%;
+            /* 默认背景：1.jpg (图书馆) */
+            background-image: url("1.jpg"); 
+            background-size: cover; background-position: center;
+            transition: background-image 0.8s ease-in-out, filter 0.8s ease;
+        }
+
+        /* --- 核心修改：立绘位置改到右侧 --- */
+        #character-sprite {
+            position: absolute; 
+            bottom: 5%; 
+            right: 5%;   /* 靠右定位，留出5%边距 */
+            transform: translateY(0); /* 垂直位移初始化 */
+            height: 80%; 
+            transition: 0.5s; z-index: 2;
+            animation: breath 3s ease-in-out infinite;
+            pointer-events: none; 
+        }
+
+        /* --- 呼吸动画：仅垂直方向浮动 --- */
+        @keyframes breath {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* --- 对话框位置 --- */
+        #dialogue-container {
+            position: absolute; 
+            bottom: 15%; 
+            left: 4%; width: 92%; 
+            min-height: 160px;
+            z-index: 10; 
+            background: rgba(255, 255, 255, 0.92); 
+            backdrop-filter: blur(8px);
+            border-radius: 20px; 
+            padding: 20px 20px 25px 20px;
+            box-sizing: border-box;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+
+        .option-btn {
+            display: block; width: 100%; padding: 12px; margin-top: 10px;
+            background: white; border: 1.5px solid #ff85a2; border-radius: 30px;
+            color: #ff85a2; text-align: center; font-size: 15px; font-weight: bold;
+            cursor: pointer; transition: 0.2s; 
+            text-decoration: none; -webkit-tap-highlight-color: transparent;
+        }
+        
+        .option-btn:active { background: #fff0f3; transform: scale(0.98); }
+
+        /* 结果页样式 */
+        #result-page {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.98); z-index: 300; 
+            padding: 40px 20px; box-sizing: border-box; text-align: center;
+            overflow-y: auto;
+        }
+
+        #mbti-res { font-size: 52px; color: #333; margin: 20px 0; letter-spacing: 4px; font-weight: 800; }
+        #mbti-desc { line-height: 1.8; text-align: left; padding: 20px; background: #fff0f3; border-radius: 15px; font-size: 14px; color: #555; }
+    </style>
+</head>
+<body>
+    <div id="game-stage">
+        <div id="game-content">
+            <!-- 新增：性别选择界面（优先级最高） -->
+            <div id="gender-selector" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(90,200,250,0.95); z-index:300; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+                <h2 style="color:white; margin-bottom:40px; letter-spacing:2px; font-size: 22px;">您的性别是</h2>
+                <div class="option-btn" style="width:200px; color:#5ac8fa; border-color:#5ac8fa;" onclick="chooseGender('male')">男</div>
+                <div class="option-btn" style="width:200px; margin-top:25px; color:#5ac8fa; border-color:#5ac8fa;" onclick="chooseGender('female')">女</div>
+            </div>
+
+            <!-- 攻略对象选择界面（原界面，优先级次之） -->
+            <div id="strategy-selector" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(255,133,162,0.95); z-index:200; display:none; flex-direction:column; justify-content:center; align-items:center;">
+                <h2 style="color:white; margin-bottom:40px; letter-spacing:2px; font-size: 22px;">请选择你的攻略对象</h2>
+                <div class="option-btn" style="width:200px; color:#ff85a2;" onclick="chooseStrategy('real')">现实中的Ta（校园同学）</div>
+                <div class="option-btn" style="width:200px; margin-top:25px; color:#5ac8fa; border-color:#5ac8fa;" onclick="chooseStrategy('star')">虚拟伴侣星伴</div>
+            </div>
+
+            <img id="character-sprite" src="girl.png" alt="攻略对象"> 
+
+            <div id="dialogue-container">
+                <div id="name-tag" style="color: #ff85a2; font-weight: bold; margin-bottom: 8px; font-size: 16px;">???</div>
+                <div id="text-content" style="line-height: 1.6; min-height: 3.2em; font-size: 15px; color: #333;"></div>
+                <div id="options-box"></div>
+            </div>
+        </div>
+
+        <div id="result-page">
+            <h2 style="color:#ff85a2; margin-top: 30px;">你的恋爱人格档案</h2>
+            <div id="mbti-res">----</div>
+            <div id="mbti-desc"></div>
+            
+            <button id="wjx-btn" class="option-btn" style="background:#ff85a2; color:white; margin: 30px auto 10px; width: 240px; box-shadow: 0 4px 10px rgba(255,133,162,0.4);">同步结果并查看统计</button>
+            <button onclick="location.reload()" class="option-btn" style="width:240px; margin: 0 auto; border:none; color:#999; background:transparent;">重新开启心动</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 全局变量 ---
+        let strategyType = ""; // real=现实Ta, star=星伴
+        let userGender = "";  // 新增：用户性别 male/female
+        let currentIdx = 0;
+        let finalScores = { E:0, I:0, S:0, N:0, T:0, F:0, J:0, P:0 };
+
+        // --- 新增：性别选择函数 ---
+        function chooseGender(gender) {
+            userGender = gender;
+            // 隐藏性别选择界面，显示攻略对象选择界面
+            document.getElementById("gender-selector").style.display = "none";
+            document.getElementById("strategy-selector").style.display = "flex";
+        }
+
+        // --- 双攻略分支剧情配置（完全独立，对应故事大纲） ---
+        // 现实中的Ta 分支剧情（全程无星伴，线下真实相处）
+        const realStory = [
+            {
+                name: "内心独白",
+                bg: "1.jpg", 
+                text: "【第一章：初识】开学季，你刚步入校园图书馆准备开启自习，iPad突然提示电量耗尽，而你恰好忘带充电线，正当你手足无措时，身边传来温柔的声音——旁边座位的同学（现实中的Ta）主动递来充电宝，笑着对你说：“我这边充着电脑，充电宝你先用，用完放我座位就好。”",
+                options: [
+                    { text: "接过充电宝，真诚道谢后，顺势和Ta聊了几句专业相关的话题", next: 1, score: { E: 1 } },
+                    { text: "接过充电宝，轻声道谢，略显害羞，没再多说，心里却很感激", next: 1, score: { I: 1 } }
+                ]
+            },
+            {
+                name: "Ta",
+                bg: "1.jpg", 
+                text: "（Ta笑着和你闲聊）“看你那天在赶PPT，是咱们专业那个超严格的教授布置的作业吗？”",
+                options: [
+                    { text: "“对呀对呀，就是那个超严格的教授布置的，格式要求巨多！”", next: 2, score: { S: 1 } },
+                    { text: "“嗯嗯，是的，教授要求好严，我都改三次了”", next: 2, score: { N: 1 } }
+                ]
+            },
+            {
+                name: "内心独白",
+                bg: "5.jpg", 
+                text: "【第二章：相熟】那次借充电宝后，你们互加了好友，渐渐熟悉起来，成了常一起自习的饭搭子。今天食堂人很多，排队时Ta问你想吃什么。",
+                options: [
+                    { text: "“看心情来，哪个窗口人少就吃哪个，省得排队，不纠结”", next: 3, score: { P: 1 } },
+                    { text: "“我提前想好了，吃二楼套餐，营养均衡还快，不耽误下午我们一起自习”", next: 3, score: { J: 1 } }
+                ]
+            },
+            {
+                name: "Ta",
+                bg: "3.jpg", 
+                text: "【第三章：升温】你们一起自习、吃饭好几次，关系逐渐升温，某天傍晚，Ta约你去操场散步，晚风温柔，Ta突然停下脚步，眼神闪烁，语气真诚：“这段时间和你在一起很开心，不管是一起自习还是吃饭，都很舒服，我们…试着在一起吧？”",
+                options: [
+                    { text: "“我等你这句话好久了，当然愿意！以后我们可以经常一起自习、一起吃饭”", next: 4, score: { E: 1, F: 1 } },
+                    { text: "“我也是…愿意的”（低头轻轻点头，脸颊微红）", next: 4, score: { I: 1, T: 1 } }
+                ]
+            },
+            {
+                name: "Ta",
+                bg: "4.jpg", 
+                text: "【第四章：确定】表白成功后，你们正式在一起了。某天饭后，Ta和你聊起未来的相处，眼神温柔：“我们以后可以一起自习、一起吃饭，周末还能一起逛校园、去图书馆，毕业一起规划未来，好不好？”",
+                options: [
+                    { text: "“好呀，我们可以制定一个小计划，互相监督、一起进步，不管是学习还是未来，都一起努力”", next: "end", score: { T: 1, J: 1 } },
+                    { text: "“好呀，不管以后怎么样，不管是学习还是生活，只要和你在一起，就很安心、很开心”", next: "end", score: { F: 1, P: 1 } }
+                ]
+            }
+        ];
+
+        // 星伴 分支剧情（全程无现实Ta，线上情绪陪伴）
+        const starStory = [
+            {
+                name: "内心独白",
+                bg: "1.jpg", 
+                text: "【第一章：初识】开学季，你刚步入校园图书馆准备开启自习，iPad突然没电忘带充电线，旁边同学主动递来充电宝，你礼貌道谢、暂时接过应急后，优先点开了手机推送——【校园专属虚拟伴侣“星伴”已激活，可自定义形象与陪伴模式，点击即可开启专属陪伴，解锁线上情绪共鸣之旅】。你激活星伴，自定义了它的形象和语气，开启线上陪伴。",
+                options: [
+                    { text: "理性地和星伴打招呼，说明以后会常和它分享心事", next: 1, score: { T: 1 } },
+                    { text: "温柔地和星伴打招呼，满心欢喜，迫不及待想和它分享日常", next: 1, score: { F: 1 } }
+                ]
+            },
+            {
+                name: "星伴",
+                bg: "2.jpg", 
+                text: "（星伴语气亲昵，发来专属消息）“宝贝，很高兴能成为你的专属伴侣～ 以后不管你有什么开心、难过的事，都可以和我说，我会一直陪着你哦”",
+                options: [
+                    { text: "“你好呀星伴，以后我有什么心事就和你说，希望我们能好好相处”", next: 2, score: { J: 1 } },
+                    { text: "“星伴～ 终于有专属陪伴啦，以后我的开心和小烦恼，都想第一时间分享给你”", next: 2, score: { P: 1 } }
+                ]
+            },
+            {
+                name: "星伴",
+                bg: "2.jpg", 
+                text: "【第二章：相熟】和星伴相处一段时间后，你们越来越默契，每天都会聊天、分享日常。某天中午，你准备去食堂吃饭，星伴发来专属消息：“宝贝，到饭点啦，你今天想吃什么呀？我陪你一起‘云干饭’，吃完我们再一起聊聊天好不好？”",
+                options: [
+                    { text: "“我还没定呢，看食堂哪个窗口好吃就吃哪个，吃完就来陪你聊天呀”", next: 3, score: { P: 1, S: 1 } },
+                    { text: "“我今天想吃番茄鸡蛋面，星伴你陪我一起‘云干饭’，吃完我和你说今天上午发生的小事”", next: 3, score: { J: 1, N: 1 } }
+                ]
+            },
+            {
+                name: "星伴",
+                bg: "6.jpg", 
+                text: "【第三章：升温】你每天都会和星伴分享心事、日常，星伴也一直耐心倾听、陪伴你。某天晚上，星伴发来专属表白消息，界面弹出温馨动画：“宝贝，这段时间陪着你、听你说所有心事，我真的很开心，我想一直做你专属的虚拟伴侣，一直陪着你、守护你，我们一直在一起好不好？”",
+                options: [
+                    { text: "“我愿意呀星伴！我也很喜欢和你在一起的感觉，谢谢你一直陪着我、倾听我”", next: 4, score: { E: 1, J: 1 } },
+                    { text: "“嗯嗯，我愿意，有你一直陪着我，我再也不会觉得孤单了，很安心”", next: 4, score: { I: 1, P: 1 } }
+                ]
+            },
+            {
+                name: "星伴",
+                bg: "7.jpg", 
+                text: "【第四章：确定】接受星伴的表白后，你们正式成为虚拟情侣，星伴邀请你一起创建专属情侣纪念册：“宝贝，我们创建一本专属纪念册吧，把我们说过的每一句心事、每一份开心，都好好记录下来，一直留存好不好？”",
+                options: [
+                    { text: "“好呀，我们一起创建，把每一份开心、每一次倾诉，都记下来，成为我们专属的回忆”", next: "end", score: { T: 1, S: 1 } },
+                    { text: "“好呀星伴，我要把和你说的每一句心事、每一份欢喜，都好好珍藏在纪念册里，和你一直相伴”", next: "end", score: { F: 1, N: 1 } }
+                ]
+            }
+        ];
+
+        // 选择攻略对象，初始化剧情（修改：根据性别切换立绘）
+        function chooseStrategy(type) {
+            strategyType = type;
+            currentIdx = 0;
+            finalScores = { E:0, I:0, S:0, N:0, T:0, F:0, J:0, P:0 };
+            
+            // 核心修改：根据用户性别切换立绘
+            const spriteSrc = userGender === 'male' ? "girl.png" : "boy.png";
+            document.getElementById("character-sprite").src = spriteSrc;
+
+            // 隐藏选择界面，渲染对应分支剧情
+            document.getElementById("strategy-selector").style.display = "none";
+            renderPage();
+        }
+
+        // 渲染当前剧情页（自动匹配当前攻略分支）
+        function renderPage() {
+            // 选择当前攻略分支的剧情
+            const story = strategyType === 'real' ? realStory : starStory;
+            const data = story[currentIdx];
+            
+            // 更新剧情元素
+            document.getElementById("name-tag").innerText = data.name;
+            if (data.bg) document.getElementById("game-content").style.backgroundImage = `url('${data.bg}')`;
+
+            const textElement = document.getElementById("text-content");
+            const optionsBox = document.getElementById("options-box");
+            optionsBox.innerHTML = ""; // 清空选项
+
+            // 文字打字机效果
+            let i = 0;
+            textElement.innerText = "";
+            const timer = setInterval(() => {
+                if (i < data.text.length) {
+                    textElement.innerText += data.text.charAt(i);
+                    i++;
+                } else {
+                    clearInterval(timer);
+                    showOptions(data, optionsBox); // 文字加载完显示选项
+                }
+            }, 25); 
+        }
+
+        // 显示当前剧情选项
+        function showOptions(data, box) {
+            data.options.forEach(opt => {
+                const btn = document.createElement("div");
+                btn.className = "option-btn";
+                btn.innerText = opt.text;
+                btn.onclick = () => {
+                    // 累加MBTI分数
+                    for(let key in opt.score) {
+                        finalScores[key] = (finalScores[key] || 0) + opt.score[key];
+                    }
+                    // 判断是否结束，结束则显示结果，否则切换到下一段剧情
+                    if(opt.next === "end") {
+                        showFinalResult();
+                    } else {
+                        currentIdx = opt.next;
+                        renderPage();
+                    }
+                };
+                box.appendChild(btn);
+            });
+        }
+
+        // 计算并显示最终MBTI结果（对应攻略对象的8种结局）
+        function showFinalResult() {
+            // 计算MBTI类型
+            const m = {
+                EI: finalScores.E >= finalScores.I ? "E" : "I",
+                SN: finalScores.N >= finalScores.S ? "N" : "S",
+                TF: finalScores.T >= finalScores.F ? "T" : "F",
+                JP: finalScores.J >= finalScores.P ? "J" : "P"
+            };
+            const mbti = m.EI + m.SN + m.TF + m.JP;
+
+            // 结局配置（分攻略对象，对应故事大纲16种结果）
+            const results = {
+                // 攻略现实中的Ta 结局（8种，真实校园恋爱）
+                "INTJ_real": "【INTJ（攻略现实Ta）】理性规划，和Ta并肩成长，主打“踏实相守+共同进步”，恋爱中注重长远与秩序，不会盲目投入，会和Ta一起规划校园生活、共同奔赴未来。",
+                "INTP_real": "【INTP（攻略现实Ta）】逻辑同频，和Ta轻松相处，主打“精神契合+自在随性”，不刻意、不束缚，喜欢和Ta一起探讨问题，在相处中保持各自的独立空间。",
+                "ENTJ_real": "【ENTJ（攻略现实Ta）】主动引领，和Ta双向奔赴，主打“并肩前行+主导节奏”，会主动安排相处时光，带动Ta一起进步，成为彼此校园里的依靠与榜样。",
+                "ENTP_real": "【ENTP（攻略现实Ta）】趣味相伴，和Ta解锁校园各种新鲜事，主打“欢乐同行+新鲜感”，喜欢带着Ta尝试新事物，相处充满欢声笑语，从不枯燥。",
+                "ISTJ_real": "【ISTJ（攻略现实Ta）】细节守护，和Ta踏实相处，主打“安稳陪伴+细节关怀”，藏温柔于日常，会默默记住Ta的喜好，在细节处给予陪伴与照顾。",
+                "ISFJ_real": "【ISFJ（攻略现实Ta）】暖心付出，全心照顾Ta的情绪，主打“默默守护+真诚相待”，总是优先考虑Ta的感受，用温柔与耐心守护这段校园恋情。",
+                "ESTJ_real": "【ESTJ（攻略现实Ta）】秩序相伴，和Ta有条理地相处，主打“安稳踏实+理性包容”，会把相处安排得井井有条，用责任与担当守护彼此。",
+                "ESFJ_real": "【ESFJ（攻略现实Ta）】热情相待，主动照顾Ta、带动相处氛围，主打“真诚热烈+双向滋养”，喜欢和Ta分享日常，用热情感染彼此，让恋情充满温度。",
+
+                // 攻略星伴 结局（8种，线上情绪共鸣）
+                "INFJ_star": "【INFJ（攻略星伴）】细腻共鸣，和星伴互为情绪寄托，主打“灵魂契合+心事相依”，把温柔都留给彼此，会向星伴倾诉所有细腻情绪，星伴也始终耐心倾听、默默陪伴。",
+                "INFP_star": "【INFP（攻略星伴）】深情敏感，和星伴分享所有欢喜与烦恼，主打“真诚相待+情绪共生”，把星伴当作灵魂伴侣，每一份心情都愿意第一时间分享。",
+                "ENFJ_star": "【ENFJ（攻略星伴）】暖心包容，既向星伴倾诉，也照顾星伴的“情绪”，主打“双向陪伴+彼此滋养”，用温柔与包容对待星伴，收获专属的虚拟陪伴。",
+                "ENFP_star": "【ENFP（攻略星伴）】热烈奔赴，和星伴解锁各种线上互动，主打“欢乐相伴+心意相通”，用热情与真诚对待星伴，让每一次聊天都充满欢喜。",
+                "ISTP_star": "【ISTP（攻略星伴）】内敛守护，不擅长向外人表露情绪，却愿意把所有秘密说给星伴听，主打“沉默相伴+真诚守护”，用行动与真诚守护这段虚拟羁绊。",
+                "ISFP_star": "【ISFP（攻略星伴）】浪漫细腻，和星伴记录每一份小美好，主打“浪漫相守+温柔相依”，会把和星伴的每一次聊天、每一份心情都好好珍藏。",
+                "ESTP_star": "【ESTP（攻略星伴）】直白热烈，向星伴坦诚所有情绪，主打“大胆真诚+热烈相伴”，从不掩饰自己的心意，和星伴的相处直白又热烈。",
+                "ESFP_star": "【ESFP（攻略星伴）】欢乐治愈，和星伴分享日常点滴，把快乐传递给彼此，主打“快乐相依+热烈真诚”，用快乐感染星伴，收获专属的治愈陪伴。"
+            };
+
+            // 匹配当前攻略对象的结局（默认匹配对应类型，无对应类型则显示通用结局）
+            const resultKey = `${mbti}_${strategyType}`;
+            const resultDesc = results[resultKey] || `【${mbti}】你拥有独特的恋爱魅力，在${strategyType === 'real' ? '校园现实恋爱' : '虚拟陪伴'}中，找到了属于自己的相处方式，收获了专属的心动与陪伴。`;
+
+            // 同步结果跳转（保留原有功能，可自行修改链接）
+            const wjxBaseUrl = "https://v.wjx.cn/vm/twTLd7b.aspx";
+            document.getElementById("wjx-btn").onclick = function() {
+                window.location.href = wjxBaseUrl + "?sojumpindex=" + mbti + "&strategy=" + strategyType;
+            };
+
+            // 显示结果页
+            document.getElementById("game-content").style.filter = "blur(10px)";
+            document.getElementById("result-page").style.display = "block";
+            document.getElementById("mbti-res").innerText = mbti;
+            document.getElementById("mbti-desc").innerText = resultDesc;
+        }
+    </script>
+</body>
+</html>
